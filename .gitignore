@@ -1,0 +1,6 @@
+node_modules/
+uploads/
+error.log
+env
+./uploads/
+./env
