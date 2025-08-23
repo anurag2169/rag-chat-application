@@ -5,6 +5,8 @@ import multer from "multer";
 import fs from "fs";
 import path from "path";
 import { chat } from "./ragChat.js";
+import { indexing } from "./ragIndexing.js";
+import { reWriteUserQuery } from "./rewriteQuery.js";
 
 dotenv.config();
 

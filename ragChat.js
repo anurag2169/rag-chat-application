@@ -1,49 +1,67 @@
 import "dotenv/config";
-import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
-import { QdrantVectorStore } from "@langchain/qdrant";
 import OpenAI from "openai";
+import { processQuery } from "./processQuery.js";
+import { subQueries } from "./subQuery.js";
 
 const client = new OpenAI({
   apiKey: process.env.GEMINI_API_KEY,
   baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
 });
 
-export async function chat(userQuery) {
-  const embeddings = new GoogleGenerativeAIEmbeddings({
-    apiKey: process.env.GEMINI_API_KEY,
-    model: "models/embedding-001",
-  });
+function rankChunksByFrequency(chunksList) {
+  const frequencyMap = new Map();
 
-  const vectorStore = await QdrantVectorStore.fromExistingCollection(
-    embeddings,
-    {
-      url: process.env.QDRANT_CLIENT_URL,
-      collectionName: process.env.QDRANT_COLLECTION_NAME || "notebookllm",
-    }
-  );
+  for (const chunk of chunksList) {
+    const key = JSON.stringify(chunk); // use serialized chunk as a key
+    frequencyMap.set(key, (frequencyMap.get(key) || 0) + 1);
+  }
 
-  const vectorRetriver = vectorStore.asRetriever({
-    k: 3,
-  });
+  // Sort by frequency (descending)
+  return Array.from(frequencyMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([chunk]) => JSON.parse(chunk));
+}
 
-  const relevantChunks = await vectorRetriver.invoke(userQuery);
+export async function chat(originalQuery) {
+  const { rewritten, chunks } = await processQuery(originalQuery);
 
-  const SYSTEM_PROMPT = `You are an AI assistant that answers questions based on the provided context available to you from a PDF file with the content and page number.
-  Only answer based on the available context from file.
+  const subqueries = await subQueries(originalQuery);
+  console.log("Generated Sub-Queries:", subqueries);
+
+  // Step 3: Collect chunks from each subquery
+  let allSubChunks = [];
+  for (const sq of subqueries) {
+    const { chunks: sqChunks } = await processQuery(sq, 1, 1);
+    allSubChunks.push(...sqChunks);
+  }
+
+  // Step 4: Rank subquery chunks by repetition
+  const rankedSubChunks = rankChunksByFrequency(allSubChunks);
+
+  // Step 5: Merge main query chunks + top-ranked subquery chunks
+  const finalChunks = [...chunks, ...rankedSubChunks.slice(0, 5)]; // take top 5 repeated chunks
+
+  const SYSTEM_PROMPT = `You are an AI assistant that answers questions based on the provided context from a PDF file with the content and page number.
+
+Guidelines:
+- Always ground your answer in the provided context.
+- Provide detailed, structured, and clear answers with examples where possible.
+- If relevant, connect to broader knowledge (tools, best practices, challenges).
+- If the context is too short, expand with general knowledge but clearly indicate which part comes from the PDF.
   
-  Context:
-  ${JSON.stringify(relevantChunks)}`;
+Context:
+${JSON.stringify(finalChunks)}
+`;
 
   const response = await client.chat.completions.create({
     model: "gemini-2.0-flash",
     messages: [
       { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: userQuery },
+      { role: "user", content: rewritten },
     ],
   });
 
-  // console.log("Response:", response.choices[0].message.content);
   return response.choices[0].message.content;
 }
 
-// chat("Summary of the document"); // Example user query
+// console.log(await chat("What is debugging in nodejs?"));
