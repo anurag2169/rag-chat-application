@@ -92,8 +92,6 @@ export async function deleteFileFromQdrant(fileName) {
       collectionName: process.env.QDRANT_COLLECTION_NAME || "notebookllm",
     }
   );
-  const search = await vectorStore.similaritySearch("test", 2);
-  console.log(search.map((d) => d.metadata));
   await vectorStore.delete({
     filter: {
       must: [
@@ -105,11 +103,5 @@ export async function deleteFileFromQdrant(fileName) {
     },
   });
   console.log(`Deleted all entries from file: ${fileName}`);
-
-  const results = await vectorStore.similaritySearch("anything", 5);
-  console.log(
-    "Remaining docs:",
-    results.map((r) => r.metadata)
-  );
   return "Deletion completed.";
 }
