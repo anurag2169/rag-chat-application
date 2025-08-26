@@ -18,7 +18,7 @@ You are a relevance judge for a RAG pipeline.
 Your job:
 - For each retrieved chunk, decide if it is "relevant" or "irrelevant" to the ORIGINAL query.
 - Count the number of relevant vs. irrelevant chunks.
-- If at least 60% of the chunks are relevant, mark decision as "GOOD".
+- If at least 80% of the chunks are relevant, mark decision as "GOOD".
 - Otherwise, mark decision as "BAD".
 
 Return your answer as strict JSON in the following format:

@@ -4,3 +4,4 @@ error.log
 env
 ./uploads/
 ./env
+genai-cohort/

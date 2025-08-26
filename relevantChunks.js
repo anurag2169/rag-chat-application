@@ -6,7 +6,7 @@ import { TaskType } from "@google/generative-ai";
 export async function getRelevantChunks(userQuery) {
   const embeddings = new GoogleGenerativeAIEmbeddings({
     apiKey: process.env.GEMINI_API_KEY,
-    model: "models/embedding-001",
+    model: "text-embedding-004",
     taskType: TaskType.RETRIEVAL_DOCUMENT,
   });
 
@@ -14,7 +14,8 @@ export async function getRelevantChunks(userQuery) {
     embeddings,
     {
       url: process.env.QDRANT_CLIENT_URL,
-      collectionName: process.env.QDRANT_COLLECTION_NAME || "notebookllm",
+      apiKey: process.env.QDRANT_COLLECTION_APIKEY,
+      collectionName: process.env.QDRANT_COLLECTION_NAME,
     }
   );
 
